@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Token Speed
 // @namespace    https://loongphy.com
-// @version      0.1.3
+// @version      0.1.4
 // @description  Shows token generation speed while ChatGPT streams a reply.
 // @author       Loongphy
 // @match        https://chatgpt.com/*
@@ -15,17 +15,20 @@
 (function () {
     'use strict';
 
-    // Assistant message container. New AppShell DOM dropped
-    // data-message-author-role; search units carry the role in the key
-    // suffix instead. Keep both for older deploys.
-    const SEL = '[data-message-author-role="assistant"],' +
+    // Assistant answer node. Current AppShell renders the streaming answer as
+    // assistant-message markdown before the role-attributed search unit is
+    // committed; reasoning summaries share the same markdown attribute but are
+    // marked tertiary, so exclude them. Keep the older role/search selectors
+    // for older deploys and as a fallback after the DOM shape changes again.
+    const SEL = '[data-markdown-text-style="assistant-message"]:not([data-markdown-text-tone]),' +
+        '[data-message-author-role="assistant"],' +
         '[data-chatgpt-search-unit-key$=":assistant"],' +
         '[data-content-search-unit-key$=":assistant"]';
     // Reasoning steps ("Thinking", tool calls, "Searching the web") render as
-    // siblings of the message node inside the same turn — never inside it — so
-    // counting only the role-attributed node's text excludes them. They stream
-    // far faster than the real answer (replayed summaries), which is what made
-    // bogus 100K+ tok/s spikes appear during the thinking phase.
+    // tertiary siblings rather than primary answer markdown, so this selector
+    // excludes them. They stream far faster than the real answer (replayed
+    // summaries), which is what made bogus 100K+ tok/s spikes appear during
+    // the thinking phase.
     const STREAM_SEL = '[data-streaming-response-status]';
     const SAMPLE_MS = 150;   // sampling cadence for token counting
     const WINDOW_MS = 1500;  // rolling window for the live tok/s figure
@@ -87,9 +90,16 @@
     }
 
     // Conversation id of the page being viewed (/c/<id>), null on the
-    // new-chat page and elsewhere. Used to bury stale figures: after a
-    // switch the badge hides instead of showing the last view's numbers.
-    const convOf = p => (p.match(/^\/c\/([^/?#]+)/) || [])[1] || null;
+    // new-chat page and elsewhere. Temporary chats route through a provisional
+    // local-chatgpt%3A<id> URL while SSE reports the decoded local-chatgpt:<id>,
+    // so normalize percent-encoding before comparing stream/page ownership.
+    // Used to bury stale figures: after a switch the badge hides instead of
+    // showing the last view's numbers.
+    const normConv = id => {
+        if (!id) return null;
+        try { return decodeURIComponent(id); } catch { return id; }
+    };
+    const convOf = p => normConv((p.match(/^\/c\/([^/?#]+)/) || [])[1]);
     let curConv = convOf(location.pathname);
 
     // ================= API stream interception (primary) =================
@@ -104,7 +114,9 @@
         growth: 0, total: 0, bulk: 0,
         t0: 0, lastT: 0, lastRate: 0,
         armed: false, finalized: false, ended: false,
-        curRole: '', curType: '', open: false,
+        curRole: '', curType: '', curChannel: '',
+        parts: Object.create(null), // current text parts, for append/replace diffs
+        open: false,
         conv: null,        // conversation the current stream belongs to
         convOk: false,     // conv came from request/SSE, not a URL guess
     };
@@ -125,39 +137,75 @@
         api.samples.push([t, api.total - api.bulk]);
     }
 
-    // SSE frames are either bare text deltas {"v":"..."}, patch envelopes
-    // {"o":"patch","v":[ops]}, or single ops {"p":...,"o":...,"v":...}.
-    // A delta counts only while the current streaming message is an
-    // assistant "text" message that hasn't been marked finished — that flag
-    // is what excludes reasoning_recap and tool-call payloads.
+    // SSE frames are protocol strings ("v1"), bare text deltas {"v":"..."},
+    // patch envelopes {"o":"patch","v":[ops]} or {"v":[ops]}, or single ops
+    // {"p":...,"o":...,"v":...}. A delta counts only while the current
+    // streaming message is an assistant "text" message that hasn't been
+    // marked finished — that flag is what excludes reasoning_recap, thoughts,
+    // system/context messages and tool-call payloads. The final message often
+    // starts with is_visually_hidden_from_conversation=true and is unhidden by
+    // a later patch in the same batch, so that transient flag must not gate
+    // counting.
     function apiEvent(ev, t) {
+        if (typeof ev === 'string') {
+            // v1 is the protocol version banner. In some deploys short text
+            // deltas are encoded as bare JSON strings rather than {"v":"..."}.
+            if (api.open && ev !== 'v1') apiDelta(ev, t);
+            return;
+        }
         if (!ev || typeof ev !== 'object') return;
-        const ops = (ev.o === 'patch' && Array.isArray(ev.v)) ? ev.v : [ev];
+        const ops = (Array.isArray(ev.v) && (ev.o === 'patch' || !ev.p) &&
+            ev.v.some(op => op && typeof op === 'object' &&
+                ('p' in op || 'o' in op))) ? ev.v : [ev];
         for (const op of ops) {
             if (!op || typeof op !== 'object') continue;
-            // Control events (message_marker etc.) carry the server-side
-            // conversation id — the authoritative owner of this stream.
+            // Control events (resume token, title generation etc.) carry the
+            // server-side conversation id — the authoritative stream owner.
             const cid = (typeof op.conversation_id === 'string' && op.conversation_id) ||
                 (op.p === '/conversation_id' && typeof op.v === 'string' && op.v) ||
                 (op.v && typeof op.v === 'object' &&
                  typeof op.v.conversation_id === 'string' && op.v.conversation_id);
-            if (cid) { api.conv = cid; api.convOk = true; }
+            if (cid) { api.conv = normConv(cid); api.convOk = true; }
+            if (op.type === 'message_stream_complete') {
+                api.open = false;
+                api.ended = true;
+            }
             const m = op.v && op.v.message;
             if (m && m.author) {
                 api.curRole = m.author.role;
                 api.curType = (m.content && m.content.content_type) || '';
+                api.curChannel = m.channel || '';
+                api.parts = Object.create(null);
+                // Keep commentary: ChatGPT uses it for visible progress text.
+                // Analysis stays excluded even if a deploy labels it text.
                 api.open = api.curRole === 'assistant' &&
-                    api.curType === 'text';
+                    api.curType === 'text' &&
+                    api.curChannel !== 'analysis';
             }
             if ((op.p === '/message/end_turn' && op.v === true) ||
                 (op.p === '/message/status' &&
                  op.v === 'finished_successfully')) api.open = false;
             if (!api.open || typeof op.v !== 'string') continue;
-            // Delta forms: bare {"v":"..."} (no path) or explicit append/
-            // replace on /message/content/parts/N.
-            if (!op.p || /\/content\/parts\/\d+$/.test(op.p)) {
-                apiDelta(op.v, t);
-            }
+            // Delta forms: bare {"v":"..."} (no path) or explicit append/add/
+            // replace on /message/content/parts/N. Replace is a full-value
+            // operation, so count only the suffix which was actually newly
+            // introduced rather than the already-seen prefix.
+            const part = op.p && op.p.match(/\/content\/parts\/(\d+)$/);
+            if (op.p && !part) continue;
+            const key = part ? part[1] : '';
+            const prev = api.parts[key] || '';
+            let delta = '';
+            if (!op.o || op.o === 'append') {
+                delta = op.v;
+                api.parts[key] = prev + op.v;
+            } else if (op.o === 'replace' || op.o === 'add') {
+                let same = 0;
+                const max = Math.min(prev.length, op.v.length);
+                while (same < max && prev[same] === op.v[same]) same++;
+                delta = op.v.slice(same);
+                api.parts[key] = op.v;
+            } else continue;
+            if (delta) apiDelta(delta, t);
         }
     }
 
@@ -166,8 +214,9 @@
             samples: [], growth: 0, total: 0, bulk: 0, t0: 0, lastT: 0,
             lastRate: 0,
             armed: false, finalized: false, ended: false, settled: false,
-            curRole: '', curType: '', open: false,
-            conv: convId || convOf(location.pathname), convOk: !!convId,
+            curRole: '', curType: '', curChannel: '',
+            parts: Object.create(null), open: false,
+            conv: normConv(convId) || convOf(location.pathname), convOk: !!convId,
         });
         const mine = api.current = {};
         const rd = stream.getReader();
@@ -240,19 +289,26 @@
         const b = document.createElement('div');
         b.dataset.tokenSpeed = '';
         b.style.cssText =
-            'position:fixed;top:60px;right:16px;z-index:60;pointer-events:none;' +
+            'position:fixed;top:60px;right:16px;z-index:2147479990;pointer-events:none;' +
             'font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;' +
             'padding:2px 9px;border-radius:8px;white-space:nowrap;' +
-            'color:var(--text-secondary,#8e8ea0);' +
-            'background:var(--main-surface-tertiary,#2f2f2f);' +
-            'border:1px solid var(--border-light,rgba(0,0,0,.08));' +
+            'color:var(--app-color-text-foreground-secondary,var(--text-secondary,#5d5d5d));' +
+            'background:var(--app-color-background-elevated-primary,var(--main-surface-tertiary,#fff));' +
+            'border:1px solid var(--app-color-border-light,var(--border-light,rgba(0,0,0,.08)));' +
+            'box-shadow:var(--menu-box-shadow,0 4px 14px rgba(0,0,0,.08));' +
             'display:none;transition:opacity .3s;';
         document.documentElement.appendChild(b);
         return b;
     }
 
+    function visibleAssistant(el) {
+        if (!el || !el.isConnected || el.closest('[hidden],[inert]')) return false;
+        const r = el.getBoundingClientRect();
+        return !!(r.width || r.height);
+    }
+
     function lastAssistant() {
-        const all = document.querySelectorAll(SEL);
+        const all = Array.from(document.querySelectorAll(SEL)).filter(visibleAssistant);
         return all.length ? all[all.length - 1] : null;
     }
 
@@ -261,14 +317,18 @@
     }
 
     // Stream-in-progress signals that survive through thinking/tool pauses:
-    // the scroll root carries data-stream-active, the composer swaps its send
-    // button for a stop button, and the response-status container exists.
-    // New AppShell renamed the scroll root to data-app-action-timeline-scroll.
+    // current turns carry data-talvt-turn-state="in_progress"; older deploys
+    // put data-stream-active on the scroll root, swap send for a stop button,
+    // or mount a response-status container.
     function streamLive() {
         return !!document.querySelector(
+            '[data-talvt-turn-state="in_progress"],' +
+            '[data-stream-active],' +
             '[data-scroll-root][data-stream-active],' +
             '[data-app-action-timeline-scroll][data-stream-active],' +
             'button[data-testid*="stop" i],' +
+            'button[aria-label*="stop" i],' +
+            'button[aria-label*="停止"],' +
             STREAM_SEL);
     }
 
@@ -490,7 +550,7 @@
         dirty.add(el);
     }
 
-    new MutationObserver(muts => {
+    const observer = new MutationObserver(muts => {
         for (const m of muts) {
             const bulk = mutDelta(m) > BULK_CHARS;
             const a = host(m.target);
@@ -502,10 +562,26 @@
                 if (b) touch(b, bulk);
             }
         }
-    }).observe(document.documentElement, {
-        childList: true, subtree: true, characterData: true,
-        characterDataOldValue: true,
     });
+    let observing = false;
+    function startObserver() {
+        if (observing || !document.documentElement) return observing;
+        observer.observe(document.documentElement, {
+            childList: true, subtree: true, characterData: true,
+            characterDataOldValue: true,
+        });
+        observing = true;
+        return true;
+    }
+    // CDP document-start injection can run before <html> exists; Tampermonkey
+    // normally runs slightly later, but either way the observer must wait for
+    // the root instead of throwing and aborting the whole script.
+    if (!startObserver()) {
+        const boot = new MutationObserver(() => {
+            if (startObserver()) boot.disconnect();
+        });
+        boot.observe(document, { childList: true });
+    }
 
     setInterval(() => sample(performance.now()), SAMPLE_MS);
 })();
