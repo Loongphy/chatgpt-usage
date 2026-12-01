@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         chatgpt model selection
 // @namespace    https://loongphy.com
-// @version      2.0.1
+// @version      2.0.2
 // @description  Set default ChatGPT model & reasoning effort (default High, falling back to highest available lower reasoning level) when server policy leaves thinking_effort unset, dynamically reading available options from /backend-api/models
 // @author       Loongphy
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
@@ -455,7 +455,7 @@
 }
 #cms-ui .cms-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 18px;
@@ -466,11 +466,6 @@
     font-weight: 600;
     line-height: 1.3;
     color: var(--app-color-text-foreground, var(--color-text-primary, #ededed));
-}
-#cms-ui .cms-subtitle {
-    margin-top: 4px;
-    font-size: 13px;
-    color: var(--app-color-text-foreground-tertiary, var(--color-text-tertiary, #afafaf));
 }
 #cms-ui .cms-close {
     flex-shrink: 0;
@@ -788,12 +783,7 @@
 
         panel.appendChild(
             make("div", "cms-header", [
-                make("div", "", [
-                    make("h2", "cms-title", ["Default Reasoning Effort"]),
-                    make("div", "cms-subtitle", [
-                        "Fix ChatGPT defaulting to Instant when server policy is unset",
-                    ]),
-                ]),
+                make("h2", "cms-title", ["Model Selection"]),
                 closeBtn,
             ]),
         );
