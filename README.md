@@ -82,9 +82,14 @@
 
 <img width="2623" height="970" alt="image" src="https://github.com/user-attachments/assets/d6b1f9d0-729a-49d4-9b7d-cc70d7bcf16e" />
 
-### 修复 Tooltip 抖动 [chatgpt-tooltip-antijitter.user.js](./chatgpt-tooltip-antijitter.user.js)
+### 修复 Tooltip 抖动（已废弃） [chatgpt-tooltip-antijitter.user.js](./chatgpt-tooltip-antijitter.user.js)
 
-- **功能描述**: 修复 ChatGPT 输入框「模型推理等级」「发送按钮」悬停 tooltip 出现后一直闪烁/来回抖动的问题。
+- **状态**：**已废弃（2026-12）**，无需安装。脚本的选择器已 0 匹配，原生问题也已修复。
+- **废弃原因**：ChatGPT 已改用 CSS Modules，tooltip 类名变为哈希值（`tkBoA3wC` / `cmvRDHmN` 等），不再出现 `inset-s-[calc(anchor(center)…]` 这类 utility class —— 实测脚本选择器匹配元素数为 0，注入的 CSS 是死代码。同时现网 tooltip 已改为 `position: static` 且渲染在触发器下方（实测 tooltip `[1082,501,74,30]` vs 触发器 `[1101,459,36,36]`，不重叠），原先的抖动前提不再存在。若问题复发，需重新实测 DOM 后针对新类名重写。
+
+**以下为已失效的历史排查记录**：
+
+- **原功能描述**: 修复 ChatGPT 输入框「模型推理等级」「发送按钮」悬停 tooltip 出现后一直闪烁/来回抖动的问题。
 - **根因**: ChatGPT 的这些 tooltip 用 CSS Anchor Positioning 定位，但渲染在 composer 内部且 `pointer-events: auto`，与触发按钮产生约 30px 垂直重叠。鼠标悬停时 tooltip 抢占了指针 → Radix 以为指针离开触发按钮而关闭 tooltip → 指针回到按钮 → 重新打开 → 每帧循环抖动。脚本恢复 Radix 默认的 `pointer-events: none`，让指针穿透 tooltip 直达按钮，从而消除循环抖动。
 
 ### 长对话滚动加速 [chatgpt-scroll-booster.user.js](./chatgpt-scroll-booster.user.js)

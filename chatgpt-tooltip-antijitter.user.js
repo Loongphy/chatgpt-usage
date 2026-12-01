@@ -9,8 +9,23 @@
 // @match        https://chat.openai.com/*
 // @grant        none
 // @run-at       document-start
+// @deprecated   2026-12 —— 选择器已 0 匹配，原生 bug 也已消失，请勿再启用
 // ==/UserScript==
-
+// ============================================================================
+// DEPRECATED（2026-12）
+//
+// ChatGPT 已改用 CSS Modules，tooltip 类名变成哈希值（如 tkBoA3wC / cmvRDHmN），
+// 不再出现 `inset-s-[calc(anchor(center)…]` 这类 utility class。实测本脚本的
+// 选择器匹配元素数为 0，注入的 CSS 是完全的死代码。
+//
+// 同时底层问题也已修复：现网 tooltip 为 `position: static`、渲染在触发器下方
+// （实测 tooltip [1082,501,74,30] vs 触发器 [1101,459,36,36]，不重叠），
+// 原先“fixed + CSS Anchor 定位 + flip-block 回退导致覆盖触发器 ~30px”这一
+// 抖动前提不再存在。
+//
+// 若日后又把抖动加回来，请重新实测 DOM（position / 与触发器的矩形重叠 /
+// pointer-events），再针对新类名重写，不要直接复用旧选择器。
+// ============================================================================
 (function () {
     'use strict';
 
