@@ -120,6 +120,13 @@
 <img width="1492" height="508" alt="PixPin_2026-09-21_17-51-48" src="https://github.com/user-attachments/assets/6a9b7dcb-5181-4955-8e06-247a105a4b9f" />
 
 
+### 会话预热（已废弃） [chatgpt-warm-conversation.user.js](./chatgpt-warm-conversation.user.js)
+
+- **状态**：**已废弃（2026-12）**，请勿安装或启用；已安装的请在用户脚本管理器中移除。
+- **原功能**：直接打开 `/c/<id>` 或悬停侧边栏会话时，预取 `GET /backend-api/conversations/<id>?num_turns=10&include_has_versions=true`，命中后把 20s 内的缓存响应直接回给应用，省掉打开会话时的空气泡等待。另有一段 `content-visibility: auto`，让屏外 turn 跳过布局与绘制。
+- **废弃原因**：脚本在 `@run-at document-start` 覆盖 `window.fetch`，并从应用自身请求中取 `authorization` / `chatgpt-account-id` / `oai-*` 头重放预取；鼠标扫过侧边栏就会对每个会话发一次带 bearer token 的完整会话拉取（实测扫过 6 个链接 = 6 个 `/backend-api/conversations/*` 请求）。这种批量、无真实交互前置的鉴权请求会压低会话的 bot score，触发 Cloudflare 反复弹出「验证您是人类」——点确认后不久再弹，形成死循环；关闭用户脚本后即恢复正常。
+- **仍可保留的部分**：`content-visibility` 那几行本身无害且有效，如需可并入 [长对话滚动加速](./chatgpt-scroll-booster.user.js)。
+
 ## 版权说明
 
 当前仓库仅为原脚本的体验优化版本，所有脚本的版权归原作者所有。本仓库提供的脚本基于公开的原始脚本进行体验改进。

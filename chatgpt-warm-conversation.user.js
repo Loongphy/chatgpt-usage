@@ -11,7 +11,21 @@
 // @grant        none
 // @noframes
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
+// @deprecated   2026-12 —— 已废弃，请勿安装/启用，原因见下方 banner
 // ==/UserScript==
+// ============================================================================
+// DEPRECATED（2026-12）
+//
+// 不要安装或启用本脚本。它在 document-start 覆盖 window.fetch，并从应用自身
+// 请求里取 authorization / chatgpt-account-id / oai-* 头做重放预取；鼠标扫过
+// 侧边栏就会对每个会话发一次带 bearer token 的完整会话拉取（实测扫 6 个链接 =
+// 6 个 /backend-api/conversations/* 请求）。这种批量、无真实交互前置的鉴权请求
+// 会把会话的 bot score 压低，导致 Cloudflare 反复弹「验证您是人类」——点确认后
+// 不久又弹，形成死循环。
+//
+// 文件仅作历史留档。其中 content-visibility 那段本身无害且有效，如需保留请
+// 迁移到 chatgpt-scroll-booster.user.js。
+// ============================================================================
 (() => {
   "use strict";
 
