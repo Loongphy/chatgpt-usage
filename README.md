@@ -92,7 +92,11 @@
 - **原功能描述**: 修复 ChatGPT 输入框「模型推理等级」「发送按钮」悬停 tooltip 出现后一直闪烁/来回抖动的问题。
 - **根因**: ChatGPT 的这些 tooltip 用 CSS Anchor Positioning 定位，但渲染在 composer 内部且 `pointer-events: auto`，与触发按钮产生约 30px 垂直重叠。鼠标悬停时 tooltip 抢占了指针 → Radix 以为指针离开触发按钮而关闭 tooltip → 指针回到按钮 → 重新打开 → 每帧循环抖动。脚本恢复 Radix 默认的 `pointer-events: none`，让指针穿透 tooltip 直达按钮，从而消除循环抖动。
 
-### 长对话滚动加速 [chatgpt-scroll-booster.user.js](./chatgpt-scroll-booster.user.js)
+### 长对话滚动加速（已废弃） [chatgpt-scroll-booster.user.js](./chatgpt-scroll-booster.user.js)
+
+- **状态**：**已废弃（2026-12）**，不再维护。文件已改为 no-op（`return;` 位于 IIFE 首行），以下内容仅作历史记录保留。
+
+**以下为已失效的历史说明**：
 
 - **功能描述**：让超长会话（几万~十几万 px 高）向上滚动不再卡。核心是给每条消息的 markdown 内容块加 `content-visibility: auto`，并用实测真实高度写 `contain-intrinsic-size`，让屏外内容彻底跳过样式计算、布局和绘制；文档高度异常塌陷时自动回滚。滚动过程中临时关闭顶部导航栏毛玻璃与代码块工具条吸附，停止后自动恢复。
 - **HUD**：右下角常驻 FPS / 主线程阻塞面板（⚡ 前缀 + 按帧率颜色分级）；`blur` / `sticky` 两项可点击开关，点击立即生效并写入 localStorage 记住；双击数字区切换精简 / 详细模式。
@@ -124,6 +128,12 @@
 
 <img width="1492" height="508" alt="PixPin_2026-09-21_17-51-48" src="https://github.com/user-attachments/assets/6a9b7dcb-5181-4955-8e06-247a105a4b9f" />
 
+
+### 默认模型 / 推理等级（已废弃） [chatgpt-model-selection.user.js](./chatgpt-model-selection.user.js)
+
+- **状态**：**已废弃（2026-12）**，无需安装。文件已改为 no-op（`return;` 位于 IIFE 首行，无任何副作用）。
+- **原功能**：拦截 `/backend-api/f/conversation` 请求体，把 `model` / `thinking_effort` 强制改写成指定值，并附一个脚本菜单配置面板。
+- **废弃原因**：ChatGPT 已原生支持默认推理等级（`https://chatgpt.com/admin/models?tab=workspace`），输入框也有原生档位选择器（如 `High`），无需再改写请求体；且旧脚本写死的 `gpt-5-6-thinking` / `gpt-5-5` 等模型名已与现网不符。
 
 ### 会话预热（已废弃） [chatgpt-warm-conversation.user.js](./chatgpt-warm-conversation.user.js)
 
