@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         chatgpt model selection
 // @namespace    https://loongphy.com
-// @version      2.0.0
+// @version      2.0.1
 // @description  Set default ChatGPT model & reasoning effort (default High, falling back to highest available lower reasoning level) when server policy leaves thinking_effort unset, dynamically reading available options from /backend-api/models
 // @author       Loongphy
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
@@ -542,8 +542,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 0;
+    padding: 14px 0 18px;
     border-top: 1px solid var(--app-color-border-light, var(--app-color-border, rgba(128, 128, 128, 0.16)));
+    border-bottom: 1px solid var(--app-color-border-light, var(--app-color-border, rgba(128, 128, 128, 0.16)));
+    margin-bottom: 16px;
 }
 #cms-ui .cms-row-info {
     min-width: 0;
@@ -635,29 +637,14 @@
     font-size: 12px;
     color: var(--app-color-text-foreground, var(--color-text-primary, #ededed));
 }
-#cms-ui .cms-status {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
+#cms-ui .cms-empty {
+    padding: 12px 14px;
     border-radius: 12px;
     background: var(--app-color-background-elevated-secondary, var(--color-surface-elevated-secondary, #303030));
     border: 1px solid var(--app-color-border-light, rgba(128, 128, 128, 0.14));
-    font-size: 12px;
+    font-size: 13px;
     color: var(--app-color-text-foreground-secondary, var(--color-text-secondary, #cdcdcd));
     margin-bottom: 16px;
-    word-break: break-word;
-}
-#cms-ui .cms-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 9999px;
-    margin-top: 5px;
-    flex-shrink: 0;
-    background: var(--app-color-text-foreground-tertiary, var(--color-text-tertiary, #afafaf));
-}
-#cms-ui .cms-dot[data-active="true"] {
-    background: var(--app-color-text-success, #40c977);
 }
 #cms-ui .cms-footer {
     display: flex;
@@ -813,11 +800,8 @@
 
         if (catalog.length === 0) {
             panel.appendChild(
-                make("div", "cms-status", [
-                    make("span", "cms-dot"),
-                    make("span", "", [
-                        "No model catalog cached yet. Reload chatgpt.com once to load available models and reasoning efforts.",
-                    ]),
+                make("div", "cms-empty", [
+                    "No model catalog cached yet. Reload chatgpt.com once to load available models and reasoning efforts.",
                 ]),
             );
             const reloadBtn = make("button", "cms-btn-pri", ["Reload Page"]);
@@ -866,11 +850,6 @@
         selectWrap.appendChild(selectBtn);
         modelRow.appendChild(selectWrap);
         panel.appendChild(modelRow);
-
-        // Final model status strip
-        const dot = make("span", "cms-dot");
-        const statusTextEl = make("span");
-        const statusEl = make("div", "cms-status", [dot, statusTextEl]);
 
         selectBtn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -939,22 +918,9 @@
                 });
                 effortSeg.appendChild(btn);
             });
-
-            const finalText = resolved.preset.thinkingEffort
-                ? resolved.preset.modelSlug + " · " + resolved.preset.thinkingEffort
-                : resolved.preset.modelSlug;
-            if (activeTarget?.reason === "server_policy_set") {
-                dot.setAttribute("data-active", "false");
-                statusTextEl.textContent =
-                    finalText + " (server policy: " + activeTarget.effort + ")";
-            } else {
-                dot.setAttribute("data-active", activeTarget?.applied ? "true" : "false");
-                statusTextEl.textContent = finalText;
-            }
         }
 
         renderDynamicControls();
-        panel.appendChild(statusEl);
 
         // Footer actions
         const resetBtn = make("button", "cms-btn-ghost", ["Reset"]);
