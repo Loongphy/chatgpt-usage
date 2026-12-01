@@ -140,7 +140,7 @@
 - **状态**：**已废弃（2026-12）**，请勿安装或启用；已安装的请在用户脚本管理器中移除。
 - **原功能**：直接打开 `/c/<id>` 或悬停侧边栏会话时，预取 `GET /backend-api/conversations/<id>?num_turns=10&include_has_versions=true`，命中后把 20s 内的缓存响应直接回给应用，省掉打开会话时的空气泡等待。另有一段 `content-visibility: auto`，让屏外 turn 跳过布局与绘制。
 - **废弃原因**：脚本在 `@run-at document-start` 覆盖 `window.fetch`，并从应用自身请求中取 `authorization` / `chatgpt-account-id` / `oai-*` 头重放预取；鼠标扫过侧边栏就会对每个会话发一次带 bearer token 的完整会话拉取（实测扫过 6 个链接 = 6 个 `/backend-api/conversations/*` 请求）。这种批量、无真实交互前置的鉴权请求会压低会话的 bot score，触发 Cloudflare 反复弹出「验证您是人类」——点确认后不久再弹，形成死循环；关闭用户脚本后即恢复正常。
-- **仍可保留的部分**：`content-visibility` 那几行本身无害且有效，如需可并入 [长对话滚动加速](./chatgpt-scroll-booster.user.js)。
+- **仍可保留的部分**：`content-visibility` 那几行本身无害且有效，如需可自行提取使用（原本建议并入的长对话滚动加速 [chatgpt-scroll-booster.user.js](./chatgpt-scroll-booster.user.js) 亦已废弃）。
 
 ## 版权说明
 

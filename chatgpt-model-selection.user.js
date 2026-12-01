@@ -11,7 +11,16 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @run-at       document-start
+// @deprecated   2026-12 —— 已改为 no-op，ChatGPT 原生管理默认推理等级
 // ==/UserScript==
+// ============================================================================
+// DEPRECATED（2026-12，b33fbb2）：已改为 no-op（`return;` 位于 IIFE 首行），
+// 下方 380+ 行均为不可达代码，仅作历史留档。
+//
+// 废弃原因：ChatGPT 已原生支持默认推理等级（chatgpt.com/admin/models?tab=workspace）
+// 与输入框档位选择器（如 High），无需再改与请求体；且脚本写死的 gpt-5-6-thinking /
+// gpt-5-5 已与现网模型名不符。
+// ============================================================================
 
 (function () {
     "use strict";

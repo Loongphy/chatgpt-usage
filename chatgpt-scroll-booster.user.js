@@ -10,7 +10,14 @@
 // @grant        none
 // @noframes
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
+// @deprecated   2026-12 —— 已改为 no-op，不再维护，请勿安装/启用
 // ==/UserScript==
+// ============================================================================
+// DEPRECATED（2026-12，b33fbb2）：不再维护，已改为 no-op（`return;` 位于 IIFE 首行），
+// 用于让已安装的版本在更新后自动失效。
+// 下方的测量数据与实现思路保留作历史参考；如果 ChatGPT 日后又在超长会话上出现
+// 滚动卡顿，应当重新实测 CPU profile，而不是直接恢复本脚本。
+// ============================================================================
 //
 // Measured on a 40k-100k px tall Kotlin thread (2026-08):
 //   - CPU profile while scrolling: 83% of the time is "(program)" (browser style/layout/paint);
