@@ -129,11 +129,12 @@
 <img width="1492" height="508" alt="PixPin_2026-09-21_17-51-48" src="https://github.com/user-attachments/assets/6a9b7dcb-5181-4955-8e06-247a105a4b9f" />
 
 
-### 默认模型 / 推理等级（已废弃） [chatgpt-model-selection.user.js](./chatgpt-model-selection.user.js)
+### 默认模型 / 推理等级 [chatgpt-model-selection.user.js](./chatgpt-model-selection.user.js)
 
-- **状态**：**已废弃（2026-12）**，无需安装。文件已改为 no-op（`return;` 位于 IIFE 首行，无任何副作用）。
-- **原功能**：拦截 `/backend-api/f/conversation` 请求体，把 `model` / `thinking_effort` 强制改写成指定值，并附一个脚本菜单配置面板。
-- **废弃原因**：ChatGPT 已原生支持默认推理等级（`https://chatgpt.com/admin/models?tab=workspace`），输入框也有原生档位选择器（如 `High`），无需再改写请求体；且旧脚本写死的 `gpt-5-6-thinking` / `gpt-5-5` 等模型名已与现网不符。
+- **功能描述**：适配 ChatGPT 新版推理滑块选择器（`model_picker_version: 2`），解决服务端策略未指定推理等级时新对话默认回落 `Instant` 的问题：
+  - 仅作用于 **Chat 模式**（不影响 Work 模式的 `/backend-api/tpp/models/`），也不改写 `/backend-api/f/conversation` 请求体；
+  - 仅在 `/backend-api/models` 下发的 `workspace_model_policy.selection.thinking_effort == null` 时介入，注入所选 preset 并同步新对话的 `/backend-api/conversation/init`，默认保持网页端默认模型、默认推理档位为 `High`（若当前账号或版本无 `High`，自动降级到更低档中可用的最高推理等级）；
+  - 保留单次对话手动拖动原生滑块临时切换模型/档位的能力；油猴菜单设置弹窗直接使用 ChatGPT 内置 CSS token 构建，自动适配深浅色模式并按当前账号下发动态加载所有可用模型与推理等级。
 
 ### 会话预热（已删除，2026-12）
 
