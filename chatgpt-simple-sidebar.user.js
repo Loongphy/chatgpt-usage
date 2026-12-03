@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Simple Sidebar
 // @namespace    https://loongphy.com
-// @version      0.1.0
+// @version      0.1.1
 // @description  Replaces ChatGPT's complex paid multi-column navigation rail with the clean free-tier single-column sidebar, while preserving the New Chat Chat/Work mode toggle and placing Dot in the upper sidebar navigation.
 // @author       Loongphy
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
@@ -37,10 +37,10 @@
   };
 
   // ================================================================
-  //  1. Pre-hydration anti-flash CSS
+  //  1. Pre-hydration anti-flash & compact sidebar spacing CSS
   // ================================================================
-  function injectPreHydrateStyle() {
-    const STYLE_ID = 'cgpt-simple-sidebar-prehydrate';
+  function injectSidebarStyles() {
+    const STYLE_ID = 'cgpt-simple-sidebar-style';
     const css = [
       '[data-app-shell-feature-navigation="true"] {',
       '  --app-shell-navigation-rail-width: 0px !important;',
@@ -48,6 +48,29 @@
       '[data-app-shell-feature-navigation="true"] nav[aria-label="App navigation"],',
       '[data-app-shell-feature-navigation="true"] nav.group\\/sidebar-rail {',
       '  display: none !important;',
+      '}',
+      '#app-shell-sidebar [data-sidebar-navigation-root] {',
+      '  --sidebar-section-gap: 6px !important;',
+      '}',
+      '#app-shell-sidebar section[data-app-action-sidebar-section][data-app-action-sidebar-section-collapsed="false"] {',
+      '  padding-bottom: 6px !important;',
+      '}',
+      '#app-shell-sidebar [data-app-action-sidebar-section] .group\\/nav-section-title {',
+      '  min-height: 24px !important;',
+      '}',
+      '#app-shell-sidebar [data-app-action-sidebar-section] .group\\/section-toggle {',
+      '  height: 24px !important;',
+      '  padding-top: 0 !important;',
+      '  padding-bottom: 0 !important;',
+      '  font-size: 12px !important;',
+      '  line-height: 16px !important;',
+      '  font-weight: 600 !important;',
+      '  letter-spacing: 0.03em !important;',
+      '}',
+      '#app-shell-sidebar [data-app-action-sidebar-section] .group\\/nav-list {',
+      '  padding-top: 0 !important;',
+      '  --height-token-row: 32px !important;',
+      '  --padding-row-y: 4px !important;',
       '}',
     ].join('\n');
 
@@ -286,7 +309,7 @@
     } catch {}
   }
 
-  injectPreHydrateStyle();
+  injectSidebarStyles();
   hookLegacyDefaultDestinations();
   hookStatsig();
 })();

@@ -59,7 +59,8 @@
 - **功能描述**: 通过注入 ChatGPT 内部 Statsig 客户端的 `overrideAdapter`（`LocalOverride`）移除付费版多栏导航栏（左侧 52px 图标轨），恢复简洁直观的免费版单栏侧边栏布局，无 SSR 水合闪烁且不受后台 Statsig 实时刷新影响：
   - 保留新对话页顶部的 **Chat / Work** 模式切换器，可正常切到 Work 模式使用对应模型；
   - 将 **Dot**（`builtin:orbit`）保留在侧边栏上半部分，与 **New chat / 新聊天**、**Images / 图像**、**Tasks / 任务**、**Library / 资料库**、**Plugins / 插件**、**Explore / 探索** 一同展示；
-  - 恢复免费版风格的底部个人资料栏，并隐藏付费工作区底部的 “Invite team members” 邀请按钮。
+  - 恢复免费版风格的底部个人资料栏，并隐藏付费工作区底部的 “Invite team members” 邀请按钮；
+  - 采用 `12px` 粗体分组标题与折叠/展开动态组间距，并将分组列表行高微调至 `32px`，兼顾紧凑与层级区分度。
 
 ### 聊天导航 [chat-navigation.js](./chat-navigation.js)
 
