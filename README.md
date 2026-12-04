@@ -137,6 +137,10 @@
   - 仅在 `/backend-api/models` 下发的 `workspace_model_policy.selection.thinking_effort == null` 时介入，注入所选 preset 并同步新对话的 `/backend-api/conversation/init`，默认保持网页端默认模型、默认推理档位为 `High`（若当前账号或版本无 `High`，自动降级到更低档中可用的最高推理等级）；
   - 保留单次对话手动拖动原生滑块临时切换模型/档位的能力；油猴菜单设置弹窗直接使用 ChatGPT 内置 CSS token 构建，自动适配深浅色模式并按当前账号下发动态加载所有可用模型与推理等级。
 
+### Microsoft 365 Copilot 默认模型 [m365-copilot.user.js](./m365-copilot.user.js)
+
+- **功能描述**：在 `copilot.com` 和 `copilot.cloud.microsoft` 中自动将模型选择器设为 **GPT-6.2 Sol**（`Gpt_62_Sol_Reasoning`）；通过直接写入页面内置 Rspack/Zustand 模型选择 store 的 `currentModel`，并在 SignalR WebSocket 发送层改写 `tone` 字段兜底；当前账号不可用 `GPT-6.2 Sol` 时自动回退到 `Reasoning`（深度思考）。
+
 ### 会话预热（已删除，2026-12）
 
 - **状态**：**脚本已从本仓库删除**（原文件 `chatgpt-warm-conversation.user.js`，可回溯于 git 历史）。保留本节仅为存档，避免以后重新实现同样的预取逻辑踩同一个坑。
