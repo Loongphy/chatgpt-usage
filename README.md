@@ -17,34 +17,9 @@
 - **功能描述**: 为 ChatGPT, Gemini, Grok, AI Studio 等 AI 聊天平台的输入框引入 `corner-shape: squircle` CSS 特性。相比标准的 `border-radius`，它提供了数学上更连续、视觉上更平滑的“超椭圆”圆角（类似 iOS 图标风格）。
 - **注意**: 需要浏览器支持实验性 CSS 属性（可能需在 `chrome://flags` 中开启 `Experimental Web Platform features`）。
 
-<table>
-  <tr>
-    <td align="center">
-      <b>ChatGPT</b><br>
-      <img src="./images/chatgpt_input.png" width="100%" alt="ChatGPT Squircle Input">
-    </td>
-    <td align="center">
-      <b>Google Gemini</b><br>
-      <img src="./images/gemini_input.png" width="100%" alt="Gemini Squircle Input">
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <b>Grok</b><br>
-      <img src="./images/grok_input.png" width="100%" alt="Grok Squircle Input">
-    </td>
-    <td align="center">
-      <b>Google AI Studio</b><br>
-      <img src="./images/aistudio_input.png" width="100%" alt="AI Studio Squircle Input">
-    </td>
-  </tr>
-</table>
-
 ### Gemini 增强 [gemini.user.js](./gemini.user.js)
 
 - **功能描述**: Gemini 性能优化（去极光模糊/动画/backdrop-filter）、squircle 输入框、宽屏布局、右侧会话提问 ToC（刻度悬停展开、点击跳转）、发送后新消息阅读起点控制（先把新一轮提问定位到视口顶部，内容填满视口后再贴底追随），以及多条消息自动排队：回复生成中输入并发送的消息会进入队列，当前回复结束后按顺序自动发送；生成中按 Ctrl+Enter 或点击排队消息右侧箭头会停止当前回复并立即发送该消息。模型/推理选择直接通过页面内置 Angular `bard-mode-switcher` / `bardModeService` 控制，不再自动弹出或闪烁原生选择器面板；支持 `Tab` / `Shift+Tab` 循环切换当前账号可用模型（自动跳过无权限/锁定项并保留原有推理等级，底部弹出简短提示，且不写入持久化偏好）。新对话页右下角入口或油猴菜单可打开「模型/推理固定」面板，支持全局固定、仅新对话与仅修正推理等级（默认仅修正推理等级并选中最高推理），手动改原生选择器或用 `Tab` 切换只在当前会话临时覆盖，解决推理等级切换对话后回落 Low 的问题。各项均可在油猴菜单开关，ToC、阅读起点与消息排队默认开启，Tab 切换模型默认关闭。
-
-<img src="./images/gemini.png" alt="Gemini Enhancement">
 
 ### 新标签页打开 [chatgpt-open-in-new-tab.user.js](./chatgpt-open-in-new-tab.user.js)
 
@@ -101,8 +76,6 @@
 
 - **功能描述**：让超长会话（几万~十几万 px 高）向上滚动不再卡。核心是给每条消息的 markdown 内容块加 `content-visibility: auto`，并用实测真实高度写 `contain-intrinsic-size`，让屏外内容彻底跳过样式计算、布局和绘制；文档高度异常塌陷时自动回滚。滚动过程中临时关闭顶部导航栏毛玻璃与代码块工具条吸附，停止后自动恢复。
 - **HUD**：右下角常驻 FPS / 主线程阻塞面板（⚡ 前缀 + 按帧率颜色分级）；`blur` / `sticky` 两项可点击开关，点击立即生效并写入 localStorage 记住；双击数字区切换精简 / 详细模式。
-
-<img src="./images/scroll-booster-hud.png" width="420" alt="HUD">
 
 ### 常驻对话 TOC [chatgpt-always-toc.user.js](./chatgpt-always-toc.user.js)
 
