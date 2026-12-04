@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Always-On Conversation TOC
 // @namespace    https://loongphy.com
-// @version      1.2.0
+// @version      1.2.1
 // @description  Always show ChatGPT's right-edge conversation TOC (tick rail; hover expands the full prompt outline, click to jump) — removes the native limit of only showing it after N prompts. Yields to the native TOC on long threads and follows dark/light themes.
 // @author       Loongphy
 // @license      PolyForm-Noncommercial-1.0.0; https://polyformproject.org/licenses/noncommercial/1.0.0/
@@ -26,6 +26,11 @@
 //   - 滚动时只做一次遍历来同步高亮（rAF 节流），不与滚动加速脚本抢主线程。
 //
 // 变更：
+//   1.2.1 修复切换对话后 TOC 残留旧会话列表：AppShell 使用 React <Activity mode="hidden">
+//         把旧会话保留在 [data-app-shell-active-page="false"] 隐藏子树中，原
+//         document.querySelector(ROOT_SEL/SCROLL_SEL/NATIVE_SELECTOR) 会命中隐藏节点。
+//         改为仅选取可见且处于活跃页的会话根、按根元素定位滚动容器与原生 TOC，并监听
+//         active-page/selection-target 属性变化与 Navigation API 路由切换。
 //   1.2.0 新版设计系统换肤：--main-surface-*/--text-*/--border-* 变量被移除，
 //         改用 --app-color-* 语义 token（自动跟随明/暗主题）；
 //         修复切到“新对话”(/) 后 TOC 残留 —— 前端把上一段会话完整留在
@@ -56,6 +61,7 @@
   /* ---------------------------------------------------------------- 状态 */
 
   var cid = null;               // 当前会话 id，切换时重置缓存
+  var activeRoot = null;        // 当前活跃会话根节点，切换时重置缓存
   var textById = new Map();     // turnKey -> 提问文本（跨虚拟化卸载保留）
   var rail = null;              // 自建 TOC 根节点
   var scrollRoot = null;
@@ -126,15 +132,42 @@
     return m ? m[1] : null;
   }
 
-  function getThreadRoot() {
-    return document.querySelector(ROOT_SEL);
+  var UUID_RE = /^[0-9a-f-]{16,}$/i;
+
+  function isActiveEl(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.closest('[data-app-shell-active-page="false"]')) return false;
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
   }
 
-  function findScrollRoot() {
-    var el = document.querySelector(SCROLL_SEL);
+  function getThreadRoot(curCid) {
+    var targetCid = curCid !== undefined ? curCid : getConversationId();
+    var checkUuid = !!(targetCid && !/^\/share\//.test(location.pathname));
+    var roots = document.querySelectorAll(ROOT_SEL);
+    var activePageFallback = null;
+    var visibleFallback = null;
+    for (var i = 0; i < roots.length; i++) {
+      var r = roots[i];
+      if (!isActiveEl(r)) continue;
+      var target = r.getAttribute('data-chatgpt-conversation-selection-target');
+      if (checkUuid && target && UUID_RE.test(target) && target !== targetCid) continue;
+      if (targetCid && target === targetCid) return r;
+      if (!activePageFallback && r.closest('[data-app-shell-active-page="true"]')) {
+        activePageFallback = r;
+      }
+      if (!visibleFallback) visibleFallback = r;
+    }
+    return activePageFallback || visibleFallback;
+  }
+
+  function findScrollRoot(root) {
+    root = root || getThreadRoot();
+    if (!root) return null;
+    var el = root.closest(SCROLL_SEL);
     if (el) return el;
-    var root = getThreadRoot();
-    el = root;
+    el = root.parentElement;
     while (el && el !== document.body) {
       if (el.scrollHeight > el.clientHeight + 50) {
         var oy = getComputedStyle(el).overflowY;
@@ -143,6 +176,14 @@
       el = el.parentElement;
     }
     return null;
+  }
+
+  function hasVisibleNativeToc() {
+    var btns = document.querySelectorAll(NATIVE_SELECTOR);
+    for (var i = 0; i < btns.length; i++) {
+      if (isActiveEl(btns[i])) return true;
+    }
+    return false;
   }
 
   function isPhantom(tid) {
@@ -156,8 +197,8 @@
     return isFinite(v) && v > 0 ? v : 0;
   }
 
-  function getTurnEl(tid) {
-    var root = getThreadRoot();
+  function getTurnEl(tid, root) {
+    root = root || getThreadRoot();
     if (!root) return null;
     return root.querySelector('[data-turn-key="' + tid + '"]');
   }
@@ -170,17 +211,39 @@
   /* ---------------------------------------------------------------- 扫描 */
 
   function scan() {
+    var curCid = getConversationId();
+    if (curCid !== cid) {
+      cid = curCid;
+      activeRoot = null;
+      textById = new Map();
+      scrollRoot = null;
+      removeRail();
+    }
+
     // 首页/新对话页（/）会把上一段会话保留在 DOM 里当背景预览，
     // 其 turn 仍可被扫到 —— 只有 URL 落在真实会话页时才渲染 TOC。
-    if (!getConversationId()) { removeRail(); lastPrompts = []; return; }
+    if (!curCid) { removeRail(); return; }
 
-    var root = getThreadRoot();
-    if (!root || !root.isConnected) { removeRail(); return; }
+    var root = getThreadRoot(curCid);
+    if (!root) {
+      activeRoot = null;
+      scrollRoot = null;
+      removeRail();
+      return;
+    }
+
+    if (root !== activeRoot) {
+      activeRoot = root;
+      textById = new Map();
+      scrollRoot = null;
+    }
 
     // 原生 TOC 已挂载时让位
-    if (document.querySelector(NATIVE_SELECTOR)) { removeRail(); lastPrompts = []; return; }
+    if (hasVisibleNativeToc()) { removeRail(); return; }
 
-    if (!scrollRoot || !scrollRoot.isConnected) scrollRoot = findScrollRoot();
+    if (!scrollRoot || !scrollRoot.isConnected || !scrollRoot.contains(root)) {
+      scrollRoot = findScrollRoot(root);
+    }
 
     var turns = root.querySelectorAll(TURN_SEL);
     var prompts = [];
@@ -265,6 +328,7 @@
 
   function removeRail() {
     lastKey = '';
+    lastPrompts = [];
     if (rail && rail.isConnected) rail.remove();
   }
 
@@ -272,8 +336,11 @@
 
   function syncActive() {
     if (!rail || !rail.isConnected || !lastPrompts.length) return;
-    var root = getThreadRoot();
+    var root = getThreadRoot(cid);
     if (!root) return;
+    if (!scrollRoot || !scrollRoot.isConnected || !scrollRoot.contains(root)) {
+      scrollRoot = findScrollRoot(root);
+    }
 
     var want = new Map();
     var els = new Map();
@@ -310,10 +377,12 @@
   var userScrolled = false;
 
   function jumpTo(p) {
-    var root = getThreadRoot();
+    var root = getThreadRoot(cid);
     if (!root) return;
-    if (!scrollRoot || !scrollRoot.isConnected) scrollRoot = findScrollRoot();
-    var el = getTurnEl(p.tid) || p.el;
+    if (!scrollRoot || !scrollRoot.isConnected || !scrollRoot.contains(root)) {
+      scrollRoot = findScrollRoot(root);
+    }
+    var el = getTurnEl(p.tid, root) || (p.el && root.contains(p.el) ? p.el : null);
     if (!el || !scrollRoot) return;
     var seq = ++jumpSeq;
     userScrolled = false;
@@ -324,7 +393,9 @@
     [200, 600, 1200, 2000].forEach(function (ms) {
       setTimeout(function () {
         if (seq !== jumpSeq || userScrolled || !scrollRoot || !scrollRoot.isConnected) return;
-        var el2 = getTurnEl(p.tid);
+        var curRoot = getThreadRoot(cid);
+        if (!curRoot || !scrollRoot.contains(curRoot)) return;
+        var el2 = getTurnEl(p.tid, curRoot);
         if (!el2) return;
         var y = targetY(el2);
         if (Math.abs(scrollRoot.scrollTop - y) > 40) scrollRoot.scrollTop = y;
@@ -371,9 +442,9 @@
     var next = getConversationId();
     if (next === cid) return;
     cid = next;
+    activeRoot = null;
     textById = new Map();
     scrollRoot = null;
-    lastPrompts = [];
     removeRail();
     scheduleScan();
   }
@@ -382,7 +453,7 @@
     cid = getConversationId();
     injectStyle();
 
-    // SPA 路由：pushState/replaceState/popstate
+    // SPA 路由：pushState/replaceState/popstate/Navigation API
     ['pushState', 'replaceState'].forEach(function (fn) {
       var orig = history[fn];
       history[fn] = function () {
@@ -392,10 +463,16 @@
       };
     });
     addEventListener('popstate', onUrlChange);
+    if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+      window.navigation.addEventListener('currententrychange', onUrlChange);
+    }
 
-    // DOM 变化（含原生 TOC 挂载/卸载、新 turn、虚拟化挂载）→ 防抖扫描
+    // DOM 变化（含原生 TOC 挂载/卸载、新 turn、虚拟化挂载、AppShell Activity 显隐切换）→ 节流扫描
     new MutationObserver(scheduleScan).observe(document.documentElement, {
-      childList: true, subtree: true
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-app-shell-active-page', 'data-chatgpt-conversation-selection-target']
     });
 
     // 用户主动滚动输入 → 立即放弃进行中的跳转重申
